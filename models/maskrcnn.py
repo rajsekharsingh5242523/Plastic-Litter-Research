@@ -93,8 +93,7 @@ class MaskRCNN():
         input_image_meta = KL.Input(shape=[config.IMAGE_META_SIZE],
                                     name="input_image_meta")
         if mode == "training":
-            # RPN GT 
-            # RPN :Region Proposal Network (RPN) is a deep learning component used in object detection models to identify potential object locations within an image. It generates candidate regions and shares features with the detection network, improving the efficiency of the detection process.
+            # RPN GT
             input_rpn_match = KL.Input(
                 shape=[None, 1], name="input_rpn_match", dtype=tf.int32)
             input_rpn_bbox = KL.Input(
@@ -629,11 +628,11 @@ class MaskRCNN():
             # TODO: move resizing to mold_image()
             molded_image, window, scale, padding, crop = utils.resize_image(
                 image,
-                min_dim=self.config.IMAGE_MIN_DIM, #800
-                min_scale=self.config.IMAGE_MIN_SCALE, 
-                max_dim=self.config.IMAGE_MAX_DIM, #1024
+                min_dim=self.config.IMAGE_MIN_DIM,
+                min_scale=self.config.IMAGE_MIN_SCALE,
+                max_dim=self.config.IMAGE_MAX_DIM,
                 mode=self.config.IMAGE_RESIZE_MODE)
-            molded_image = mold_image(molded_image, self.config) # here is the where image is  resized and subtraces the mean pixel and converts it to float
+            molded_image = mold_image(molded_image, self.config)
             # Build image_meta
             image_meta = compose_image_meta(
                 0, image.shape, molded_image.shape, window, scale,

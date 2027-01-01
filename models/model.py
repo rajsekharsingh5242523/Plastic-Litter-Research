@@ -27,8 +27,9 @@ import tensorflow as tf
 import keras
 import keras.backend as K
 import keras.layers as KL
+import keras.engine as KE
 import keras.models as KM
-from detector import utils
+import utils
 
 # Requires TensorFlow 1.3+ and Keras 2.0.8+.
 from distutils.version import LooseVersion
@@ -172,7 +173,7 @@ def conv_block(input_tensor, kernel_size, filters, stage, block,
                   '2c', use_bias=use_bias)(x)
     x = BatchNorm(name=bn_name_base + '2c')(x, training=train_bn)
 
-    shortcut = KL.Conresnet_unet_encoderv2D(nb_filter3, (1, 1), strides=strides,# here we shortcut convolution produces the same number of output channels as the before this nb_filter3 so this way even if the  no of channel chNged compared to og we can still add
+    shortcut = KL.Conv2D(nb_filter3, (1, 1), strides=strides,# here we shortcut convolution produces the same number of output channels as the before this nb_filter3 so this way even if the  no of channel chNged compared to og we can still add
                          name=conv_name_base + '1', use_bias=use_bias)(input_tensor)
     shortcut = BatchNorm(name=bn_name_base + '1')(shortcut, training=train_bn)
 
@@ -289,17 +290,16 @@ def resnet_graph(input_image, architecture, stage5=False, train_bn=True):
 
 
 def resnet_unet_encoder(input_image, architecture,train_bn=True):
-                
-        # Stage 1 
+        
+        assert architecture in ["resnet50", "resnet101"]
+        
+        # Stage 1
         x = KL.ZeroPadding2D((3, 3))(input_image)
         x = KL.Conv2D(64, (7, 7), strides=(2, 2), name='conv1', use_bias=True)(x)
         x = BatchNorm(name='bn_conv1')(x, training=train_bn)
         x = KL.Activation('relu')(x)
         C0=x
-        # till here we are completed 1 conv 3x3
-
-        C1 = x = KL.MaxPooling2D((3, 3), strides=(2, 2), padding="same")(x) # here wea re mmoving  to the next(2) stage
-        
+        C1 = x = KL.MaxPooling2D((3, 3), strides=(2, 2), padding="same")(x)
         # Stage 2
         x = conv_block(x, 3, [64, 64, 256], stage=2, block='a', strides=(1, 1), train_bn=train_bn) # here the imput the imput image filter is of 256 but then in side the resnet encoding we are using 64 to first descrease and then yes secound 64 for learingi the pattern for less computing power the rescale it to original filter size as input 
         x = identity_block(x, 3, [64, 64, 256], stage=2, block='b', train_bn=train_bn)
@@ -313,7 +313,7 @@ def resnet_unet_encoder(input_image, architecture,train_bn=True):
         # Stage 4
         x = conv_block(x, 3, [256, 256, 1024], stage=4, block='a',strides=(2, 2), train_bn=train_bn) #Where ResNet-50 and ResNet-101 Differ
         
-        block_count = {"resnet34": 16}[architecture]
+        block_count = {"resnet50": 5, "resnet101": 22}[architecture]
         for i in range(block_count):
             x = identity_block(x, 3, [256, 256, 1024], stage=4, block=chr(98 + i), train_bn=train_bn)
         C4 = x
@@ -373,7 +373,7 @@ def clip_boxes_graph(boxes, window):
     return clipped
 
 
-class ProposalLayer(KL.Layer):
+class ProposalLayer(KE.Layer):
 
     """generates and filters candidate bounding boxes using the RPN predictions
 
@@ -491,7 +491,7 @@ def log2_graph(x):
     return tf.log(x) / tf.log(tf.constant(2.0, dtype=tensor_dtype)) # TODO : math.log2() we can use here no
 
 
-class PyramidROIAlign(KL.Layer):
+class PyramidROIAlign(KE.Layer):
     """Implements ROI Pooling on multiple levels of the feature pyramid.
 
     Params:
@@ -775,7 +775,7 @@ def detection_targets_graph(proposals, gt_class_ids, gt_boxes, gt_masks, config)
     return rois, roi_gt_class_ids, deltas, masks
 
 
-class DetectionTargetLayer(KL.Layer):
+class DetectionTargetLayer(KE.Layer):
     """Subsamples proposals and generates target box refinement, class_ids,
     and masks for each.
 
@@ -970,7 +970,7 @@ def refine_detections_graph(rois, probs, deltas, window, config):
     return detections
 
 
-class DetectionLayer(KL.Layer):
+class DetectionLayer(KE.Layer):
     """Takes classified proposal boxes and their bounding box deltas and
     returns the final detection boxes.
 
@@ -1679,10 +1679,6 @@ def build_detection_targets(rpn_rois, gt_class_ids, gt_boxes, gt_masks, config):
         # Pick part of the mask and resize it
         y1, x1, y2, x2 = rois[i].astype(np.int32)
         m = class_mask[y1:y2, x1:x2]
-
-        # Convert Boolean mask to float before resizing
-        m = m.astype(np.float32)
-        
         mask = skimage.transform.resize(m, config.MASK_SHAPE, order=1, mode="constant")
         masks[i, :, :, class_id] = mask
 

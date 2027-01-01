@@ -74,12 +74,12 @@ class Taco(utils.Dataset):
                 background_id = i # WE ASSIGN THIS VALUES AS WE DEFALUT IT TO -1 
         image_ids = sorted(list(set(image_ids)))
 
-        print("class_ids:",class_ids) # HERE WE CAN SEE ALL SORTED AND UNIQUE LIST OF IMAGES FO ALL THE catids TOGETHER
+       # HERE WE CAN SEE ALL SORTED AND UNIQUE LIST OF IMAGES FO ALL THE catids TOGETHER
 
         if background_id > -1:
             class_ids.remove(background_id) #AS WE DONT TREAT THE BackGround AS MASK R-CNN
 
-        print('Number of images used:', len(image_ids))
+        print('Number of images used:', len(image_ids),"class_ids:",class_ids)
 
         # Add images
         for i in image_ids:
